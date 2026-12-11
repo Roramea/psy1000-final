@@ -222,7 +222,8 @@
     "40": "40 题模拟",
     wrong: "错题重练",
     exam: "期末专项",
-    scope: "范围全练"
+    scope: "范围全练",
+    examWrong: "期末错题"
   };
   function setMode(mode) {
     prefs.mode = mode;
@@ -526,6 +527,22 @@
       chapters: EXAM_SCOPE.slice()
     });
   }
+  function startExamWrong() {
+    var pool = QS.filter(function (q) {
+      return EXAM_SCOPE.indexOf(q.ch) >= 0 && status[q.id] === 0;
+    });
+    if (!pool.length) {
+      toast("期末范围里没有错题，漂亮");
+      return;
+    }
+    startSession({
+      pool: shuffle(pool),
+      mode: "examWrong",
+      exam: false,
+      kind: "examWrong",
+      chapters: EXAM_SCOPE.slice()
+    });
+  }
   function resultData() {
     var total = session.pool.length;
     var right = session.correct;
@@ -662,6 +679,7 @@
   });
   $("exam-start").addEventListener("click", startExam);
   $("scope-practice").addEventListener("click", startScopePractice);
+  $("exam-wrong").addEventListener("click", startExamWrong);
 
   $("zh-btn").addEventListener("click", function () {
     prefs.showZh = !prefs.showZh;
@@ -680,6 +698,7 @@
     if (!session) { goHome(); return; }
     if (session.settings.kind === "exam") startExam();
     else if (session.settings.kind === "scope") startScopePractice();
+    else if (session.settings.kind === "examWrong") startExamWrong();
     else startSession({ mode: session.settings.mode });
   });
   $("wrong-again-btn").addEventListener("click", function () {

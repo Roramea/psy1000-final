@@ -82,7 +82,8 @@ button{font-family:inherit}
 .exam-panel h2{font-size:20px;margin:9px 0 6px}
 .exam-panel .hint{margin:0;max-width:560px}
 .exam-tag{background:#eef0ff;color:#4f46e5;display:inline-block}
-.exam-actions{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
+.exam-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:0 0 auto;min-width:320px}
+.exam-actions #exam-start{grid-column:1 / -1}
 .exam-actions .primary,.exam-actions .ghost{white-space:nowrap;padding:11px 16px;font-size:13px}
 .mode{
   text-align:left;border:1.5px solid var(--line);background:#fbfcff;border-radius:14px;
@@ -250,8 +251,7 @@ button{font-family:inherit}
   .stats{grid-template-columns:repeat(2,1fr)}
   .modes{grid-template-columns:repeat(2,1fr)}
   .exam-panel{flex-direction:column;align-items:stretch;gap:14px}
-  .exam-actions{flex-direction:row}
-  .exam-actions button{flex:1}
+  .exam-actions{min-width:0;grid-template-columns:1fr 1fr}
   .qcard{padding:19px 16px}
   .opt{padding:12px}
   .qwrap{padding:16px 12px 80px}
