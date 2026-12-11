@@ -7,6 +7,8 @@
   var LS_PREFS = "psy1000.prefs.v1";
   var EXAM_AT = new Date("2026-12-12T20:15:00+08:00").getTime();
   var LETTERS = ["A", "B", "C", "D"];
+  var EXAM_SCOPE = ["motivation", "emotion", "social", "personality", "clinical"];
+  var EXAM_SECONDS = 105 * 60;
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -31,13 +33,13 @@
   if (!Array.isArray(prefs.chapters) || !prefs.chapters.length) {
     prefs.chapters = CH.map(function (c) { return c.id; });
   }
-  // v2: a new chapter (clinical) was added from the past-quiz import.
+  // v3: personality + clinical were added after the first build.
   // Add any newly introduced chapter once, without overriding later deselections.
-  if (!prefs.v || prefs.v < 2) {
+  if (!prefs.v || prefs.v < 3) {
     CH.forEach(function (c) {
       if (prefs.chapters.indexOf(c.id) < 0) prefs.chapters.push(c.id);
     });
-    prefs.v = 2;
+    prefs.v = 3;
     save(LS_PREFS, prefs);
   }
 
@@ -93,6 +95,37 @@
     s = s % 60;
     return m + ":" + (s < 10 ? "0" : "") + s;
   }
+  function fmtClock(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  var timerHandle = null;
+  function stopTimer() {
+    if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+  }
+  function tickTimer() {
+    if (!session || !session.timed) return;
+    var left = Math.max(0, Math.ceil((session.deadline - Date.now()) / 1000));
+    var el = $("q-timer");
+    el.textContent = fmtClock(left);
+    el.classList.toggle("low", left <= 300);
+    if (left <= 0) {
+      stopTimer();
+      toast("时间到，自动交卷");
+      showSummary();
+    }
+  }
+  function startTimer() {
+    stopTimer();
+    if (session && session.timed) {
+      $("q-timer").classList.remove("hidden");
+      tickTimer();
+      timerHandle = setInterval(tickTimer, 1000);
+    } else {
+      $("q-timer").classList.add("hidden");
+    }
+  }
   var toastTimer = null;
   function toast(msg) {
     var el = $("toast");
@@ -116,6 +149,11 @@
   function renderStats() {
     $("st-total").textContent = QS.length;
     if ($("hero-total")) $("hero-total").textContent = QS.length;
+    if ($("scope-count")) {
+      $("scope-count").textContent = QS.filter(function (q) {
+        return EXAM_SCOPE.indexOf(q.ch) >= 0;
+      }).length;
+    }
     $("st-done").textContent = doneCount();
     var d = doneCount();
     $("st-acc").textContent = d ? Math.round(correctCount() / d * 100) + "%" : "—";
@@ -167,7 +205,14 @@
   }
 
   /* ---------- mode buttons ---------- */
-  var modeLabels = { all: "全部题库", "20": "20 题冲刺", "40": "40 题模拟", wrong: "错题重练" };
+  var modeLabels = {
+    all: "全部题库",
+    "20": "20 题冲刺",
+    "40": "40 题模拟",
+    wrong: "错题重练",
+    exam: "期末专项",
+    scope: "范围全练"
+  };
   function setMode(mode) {
     prefs.mode = mode;
     save(LS_PREFS, prefs);
@@ -198,20 +243,34 @@
       toast(mode === "wrong" ? "错题本是空的，先去刷几题吧" : "先选至少一个章节");
       return;
     }
+    var isExam = !!opts.exam;
     session = {
       pool: pool,
       idx: 0,
       correct: 0,
       wrongIds: [],
+      answers: [],
       start: Date.now(),
-      instant: prefs.instant,
+      instant: isExam ? false : prefs.instant,
+      timed: opts.timed || 0,
+      deadline: opts.timed ? Date.now() + opts.timed * 1000 : 0,
+      finished: false,
+      qStart: Date.now(),
       mode: mode,
-      settings: { mode: mode, chapters: Object.keys(selected) }
+      kind: opts.kind || "normal",
+      settings: {
+        mode: mode,
+        kind: opts.kind || "normal",
+        exam: isExam,
+        timed: opts.timed || 0,
+        chapters: opts.chapters || Object.keys(selected)
+      }
     };
     $("home").classList.add("hidden");
     $("summary").classList.add("hidden");
     $("quiz").classList.remove("hidden");
     $("q-mode").textContent = modeLabels[mode] || "练习";
+    startTimer();
     window.scrollTo(0, 0);
     renderQuestion();
   }
@@ -219,13 +278,21 @@
   function renderQuestion() {
     var q = session.pool[session.idx];
     var ch = chapterName(q.ch);
+    session.qStart = Date.now();
     answeredCurrent = false;
     selectedChoice = -1;
 
     $("q-count").textContent = (session.idx + 1) + " / " + session.pool.length;
-    $("q-right").textContent = "✓ " + session.correct;
-    $("q-wrong").textContent = "✗ " + session.wrongIds.length;
+    if (session.instant) {
+      $("q-right").textContent = "✓ " + session.correct;
+      $("q-wrong").textContent = "✗ " + session.wrongIds.length;
+    } else {
+      $("q-right").textContent = "已答 " + session.answers.length;
+      $("q-wrong").textContent = "";
+    }
     $("q-bar").style.width = ((session.idx + 1) / session.pool.length * 100) + "%";
+    $("q-timer").classList.toggle("hidden", !session.timed);
+    if (session.timed) tickTimer();
     $("q-chapter").innerHTML = ch.en + ' <span class="zh">· ' + ch.zh + "</span>";
     $("q-past").classList.toggle("hidden", !q.past);
     $("q-id").textContent = q.id;
@@ -254,7 +321,9 @@
     fb.style.background = "";
     fb.style.border = "";
     $("next-btn").disabled = true;
-    $("next-btn").textContent = session.idx === session.pool.length - 1 ? "看结果 →" : "下一题 →";
+    $("next-btn").textContent = session.idx === session.pool.length - 1
+      ? (session.instant ? "看结果 →" : "交卷 →")
+      : "下一题 →";
   }
 
   function esc(s) {
@@ -282,15 +351,25 @@
       }
     }
 
+    session.answers.push({
+      id: q.id,
+      ch: q.ch,
+      chosen: i,
+      a: q.a,
+      ok: ok,
+      ms: Date.now() - session.qStart
+    });
+
     if (ok) {
       session.correct++;
       status[q.id] = 1;
-      $("q-right").textContent = "✓ " + session.correct;
+      if (session.instant) $("q-right").textContent = "✓ " + session.correct;
     } else {
       session.wrongIds.push(q.id);
       status[q.id] = 0;
-      $("q-wrong").textContent = "✗ " + session.wrongIds.length;
+      if (session.instant) $("q-wrong").textContent = "✗ " + session.wrongIds.length;
     }
+    if (!session.instant) $("q-right").textContent = "已答 " + session.answers.length;
     save(LS_STATUS, status);
     renderStats();
 
@@ -329,9 +408,13 @@
 
   /* ---------- summary ---------- */
   function showSummary() {
+    if (!session || session.finished) return;
+    session.finished = true;
+    stopTimer();
     var total = session.pool.length;
     var right = session.correct;
     var wrong = session.wrongIds.length;
+    var unanswered = total - session.answers.length;
     var pct = Math.round(right / total * 100);
     var elapsed = Date.now() - session.start;
 
@@ -347,7 +430,8 @@
     else title = "别慌，先把错题全吃透";
     $("sum-title").textContent = title;
     $("sum-sub").textContent = "本轮 " + total + " 题 · " + modeLabels[session.mode] +
-      (wrong === 0 ? " · 全对，漂亮" : "");
+      (unanswered ? " · 未答 " + unanswered : "") +
+      (wrong === 0 && !unanswered ? " · 全对，漂亮" : "");
     $("sum-right").textContent = right;
     $("sum-wrong").textContent = wrong;
     $("sum-time").textContent = fmtTime(elapsed);
@@ -378,6 +462,7 @@
   }
 
   function goHome() {
+    stopTimer();
     session = null;
     $("quiz").classList.add("hidden");
     $("summary").classList.add("hidden");
@@ -385,6 +470,130 @@
     renderStats();
     renderChips();
     window.scrollTo(0, 0);
+  }
+
+  /* ---------- final-scope and result export ---------- */
+  function scopeQuestions() {
+    return QS.filter(function (q) { return EXAM_SCOPE.indexOf(q.ch) >= 0; });
+  }
+  function startExam() {
+    var pool = shuffle(scopeQuestions()).slice(0, 40);
+    startSession({
+      pool: pool,
+      mode: "exam",
+      exam: true,
+      timed: EXAM_SECONDS,
+      kind: "exam",
+      chapters: EXAM_SCOPE.slice()
+    });
+  }
+  function startScopePractice() {
+    startSession({
+      pool: shuffle(scopeQuestions()),
+      mode: "scope",
+      exam: false,
+      kind: "scope",
+      chapters: EXAM_SCOPE.slice()
+    });
+  }
+  function resultData() {
+    var total = session.pool.length;
+    var right = session.correct;
+    var wrong = session.wrongIds.length;
+    var pct = Math.round(right / total * 100);
+    var elapsed = Math.round((Date.now() - session.start) / 1000);
+    var by = {};
+    session.settings.chapters.forEach(function (ch) {
+      by[ch] = { right: 0, total: 0 };
+    });
+    session.answers.forEach(function (a) {
+      if (!by[a.ch]) by[a.ch] = { right: 0, total: 0 };
+      by[a.ch].total++;
+      if (a.ok) by[a.ch].right++;
+    });
+    return {
+      app: "PSY1000-review",
+      schema: 1,
+      exportedAt: new Date().toISOString(),
+      examAt: "2026-12-12T20:15:00+08:00",
+      mode: session.mode,
+      modeLabel: modeLabels[session.mode] || session.mode,
+      total: total,
+      correct: right,
+      wrong: wrong,
+      unanswered: total - session.answers.length,
+      accuracy: pct,
+      elapsedSec: elapsed,
+      chapters: session.settings.chapters,
+      byChapter: by,
+      answers: session.answers.map(function (a) {
+        return {
+          id: a.id,
+          ch: a.ch,
+          chosen: LETTERS[a.chosen],
+          correct: LETTERS[a.a],
+          ok: a.ok,
+          ms: a.ms
+        };
+      })
+    };
+  }
+  function resultText() {
+    var d = resultData();
+    var lines = [];
+    lines.push("PSY1000 期末专项成绩单");
+    lines.push(new Date().toLocaleString("zh-CN", { hour12: false }));
+    lines.push(d.modeLabel + " · " + d.total + " 题 · " + d.correct + " 对 · " + d.wrong + " 错" +
+      (d.unanswered ? " · " + d.unanswered + " 未答" : "") +
+      " · 正确率 " + d.accuracy + "% · 用时 " + fmtTime(d.elapsedSec * 1000));
+    var parts = Object.keys(d.byChapter).filter(function (k) { return d.byChapter[k].total > 0; })
+      .map(function (k) {
+        var c = chapterName(k);
+        return c.zh + " " + d.byChapter[k].right + "/" + d.byChapter[k].total;
+      });
+    if (parts.length) lines.push("分章：" + parts.join(" / "));
+    var ws = d.answers.filter(function (a) { return !a.ok; }).map(function (a) { return a.id; });
+    if (ws.length) lines.push("错题ID：" + ws.join(", "));
+    lines.push("完整作答：下载 JSON 发给鲸汐");
+    return lines.join("\n");
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); toast("成绩已复制"); }
+    catch (e) { toast("复制失败，请长按选择文本"); }
+    ta.remove();
+  }
+  function copyResult() {
+    if (!session) return;
+    var text = resultText();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast("成绩已复制，发群里就行");
+      }).catch(function () { fallbackCopy(text); });
+    } else {
+      fallbackCopy(text);
+    }
+  }
+  function downloadResult() {
+    if (!session) return;
+    var blob = new Blob([JSON.stringify(resultData(), null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    var d = new Date();
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    var stamp = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes());
+    a.href = url;
+    a.download = "PSY1000-result-" + stamp + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    toast("成绩 JSON 已下载");
   }
 
   /* ---------- events ---------- */
@@ -418,6 +627,8 @@
     if (!Object.keys(selected).length) { toast("至少选一个章节"); return; }
     startSession({ mode: prefs.mode });
   });
+  $("exam-start").addEventListener("click", startExam);
+  $("scope-practice").addEventListener("click", startScopePractice);
 
   $("zh-btn").addEventListener("click", function () {
     prefs.showZh = !prefs.showZh;
@@ -434,13 +645,17 @@
 
   $("again-btn").addEventListener("click", function () {
     if (!session) { goHome(); return; }
-    startSession({ mode: session.settings.mode });
+    if (session.settings.kind === "exam") startExam();
+    else if (session.settings.kind === "scope") startScopePractice();
+    else startSession({ mode: session.settings.mode });
   });
   $("wrong-again-btn").addEventListener("click", function () {
     if (!session || !session.wrongIds.length) return;
     var pool = QS.filter(function (q) { return session.wrongIds.indexOf(q.id) >= 0; });
     startSession({ pool: shuffle(pool), mode: "wrong" });
   });
+  $("copy-result").addEventListener("click", copyResult);
+  $("download-result").addEventListener("click", downloadResult);
 
   document.addEventListener("keydown", function (e) {
     if ($("quiz").classList.contains("hidden")) return;
