@@ -108,6 +108,10 @@
     return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
   }
   var timerHandle = null;
+  var advanceTimer = null;
+  function clearAdvance() {
+    if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
+  }
   function stopTimer() {
     if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
   }
@@ -251,6 +255,7 @@
       return;
     }
     var isExam = !!opts.exam;
+    clearAdvance();
     session = {
       pool: pool,
       idx: 0,
@@ -395,13 +400,26 @@
       f2.className = "feedback show";
       f2.style.background = "#f7f8fd";
       f2.style.border = "1px solid #e4e7f1";
-      f2.innerHTML = '<div class="fhead" style="color:#4f46e5">已记录 · 交卷时统一看结果</div>';
+      var last = session.idx === session.pool.length - 1;
+      f2.innerHTML = '<div class="fhead" style="color:#4f46e5">' +
+        (last ? "已记录 · 点「交卷」看结果" : "已记录 · 自动下一题") +
+        "</div>";
     }
 
     $("next-btn").disabled = false;
+    // Exam / no-feedback mode: no explanation to read, so move on automatically.
+    // On the final question keep the explicit 交卷 button so a stray tap does not submit.
+    if (!session.instant && session.idx < session.pool.length - 1) {
+      clearAdvance();
+      advanceTimer = setTimeout(function () {
+        advanceTimer = null;
+        if (session && !session.finished && answeredCurrent) nextQuestion();
+      }, 320);
+    }
   }
 
   function nextQuestion() {
+    clearAdvance();
     if (selectedChoice < 0) return;
     if (session.idx + 1 >= session.pool.length) {
       showSummary();
@@ -416,6 +434,7 @@
   /* ---------- summary ---------- */
   function showSummary() {
     if (!session || session.finished) return;
+    clearAdvance();
     session.finished = true;
     stopTimer();
     var total = session.pool.length;
@@ -470,6 +489,7 @@
 
   function goHome() {
     stopTimer();
+    clearAdvance();
     session = null;
     $("quiz").classList.add("hidden");
     $("summary").classList.add("hidden");
