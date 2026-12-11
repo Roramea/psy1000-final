@@ -369,7 +369,10 @@
       chosen: i,
       a: q.a,
       ok: ok,
-      ms: Date.now() - session.qStart
+      ms: Date.now() - session.qStart,
+      chosenText: q.o[i],
+      correctText: q.o[q.a],
+      options: q.o.slice()
     });
 
     if (ok) {
@@ -559,6 +562,9 @@
           ch: a.ch,
           chosen: LETTERS[a.chosen],
           correct: LETTERS[a.a],
+          chosenText: a.chosenText,
+          correctText: a.correctText,
+          options: a.options,
           ok: a.ok,
           ms: a.ms
         };
