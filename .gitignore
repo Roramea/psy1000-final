@@ -1,0 +1,9 @@
+# local only
+_slides/
+_shots/
+_test*.js
+extract_slides.py
+
+# OS
+Thumbs.db
+.DS_Store
