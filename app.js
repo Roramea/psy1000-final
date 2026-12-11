@@ -7,7 +7,7 @@
   var LS_PREFS = "psy1000.prefs.v1";
   var EXAM_AT = new Date("2026-12-12T20:15:00+08:00").getTime();
   var LETTERS = ["A", "B", "C", "D"];
-  var EXAM_SCOPE = ["motivation", "emotion", "social", "personality", "clinical"];
+  var EXAM_SCOPE = ["cognition", "intelligence", "motivation", "emotion", "clinical"];
   var EXAM_SECONDS = 105 * 60;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -33,13 +33,20 @@
   if (!Array.isArray(prefs.chapters) || !prefs.chapters.length) {
     prefs.chapters = CH.map(function (c) { return c.id; });
   }
-  // v3: personality + clinical were added after the first build.
+  // Drop chapter ids that no longer exist (e.g. an earlier personality chapter),
+  // then add any newly introduced chapter once.
+  var validChapterIds = CH.map(function (c) { return c.id; });
+  prefs.chapters = prefs.chapters.filter(function (id) {
+    return validChapterIds.indexOf(id) >= 0;
+  });
+  if (!prefs.chapters.length) prefs.chapters = validChapterIds.slice();
+  // v4: final scope corrected to Week 11-15 (no personality/social).
   // Add any newly introduced chapter once, without overriding later deselections.
-  if (!prefs.v || prefs.v < 3) {
+  if (!prefs.v || prefs.v < 4) {
     CH.forEach(function (c) {
       if (prefs.chapters.indexOf(c.id) < 0) prefs.chapters.push(c.id);
     });
-    prefs.v = 3;
+    prefs.v = 4;
     save(LS_PREFS, prefs);
   }
 
