@@ -3,6 +3,7 @@
 
   var CH = window.CHAPTERS;
   var QS = window.QUESTIONS;
+  var GLOSSARY = window.GLOSSARY || [];
   var LS_STATUS = "psy1000.status.v1";
   var LS_PREFS = "psy1000.prefs.v1";
   var EXAM_AT = new Date("2026-12-12T20:15:00+08:00").getTime();
@@ -646,6 +647,68 @@
     toast("成绩 JSON 已下载");
   }
 
+  /* ---------- glossary rescue ---------- */
+  var glossaryOnlyCurrent = false;
+  function glossaryTermsForCurrent() {
+    if (!session) return [];
+    var q = session.pool[session.idx];
+    if (!q) return [];
+    var text = [q.en].concat(q.o).join(" ").toLowerCase();
+    return GLOSSARY.filter(function (g) {
+      return text.indexOf(String(g.en).toLowerCase()) >= 0;
+    });
+  }
+  function renderGlossary() {
+    var box = $("glossary-list");
+    var search = ($("glossary-search").value || "").trim().toLowerCase();
+    var list = GLOSSARY.slice();
+    if (glossaryOnlyCurrent) {
+      var wanted = {};
+      glossaryTermsForCurrent().forEach(function (g) { wanted[g.en] = true; });
+      list = list.filter(function (g) { return wanted[g.en]; });
+    }
+    if (search) {
+      list = list.filter(function (g) {
+        return (g.en + " " + g.zh + " " + g.def).toLowerCase().indexOf(search) >= 0;
+      });
+    }
+    list.sort(function (a, b) { return a.en.localeCompare(b.en); });
+    $("glossary-hint").textContent = glossaryOnlyCurrent
+      ? "本题相关术语 " + list.length + " 个；搜不到就点「查看全部术语」。"
+      : "共 " + list.length + " 个术语，搜索英文或中文。";
+    box.innerHTML = "";
+    if (!list.length) {
+      box.innerHTML = '<div class="gempty">没找到。换个关键词，或点「查看全部术语」。</div>';
+      return;
+    }
+    list.forEach(function (g) {
+      var d = document.createElement("div");
+      d.className = "gitem";
+      var ch = chapterName(g.ch);
+      d.innerHTML = '<div><span class="gen">' + esc(g.en) + '</span>' +
+        '<span class="gzh">' + esc(g.zh) + '</span>' +
+        '<span class="gch">' + esc(ch.zh) + "</span></div>" +
+        '<div class="gdef">' + esc(g.def) + "</div>";
+      box.appendChild(d);
+    });
+  }
+  function openGlossary(fromQuiz) {
+    if (!GLOSSARY.length) { toast("术语表还没加载"); return; }
+    glossaryOnlyCurrent = !!fromQuiz && !!session;
+    $("glossary-search").value = "";
+    if (glossaryOnlyCurrent && !glossaryTermsForCurrent().length) {
+      glossaryOnlyCurrent = false;
+    }
+    $("glossary-context").style.display = session ? "" : "none";
+    $("glossary-context").textContent = glossaryOnlyCurrent ? "查看全部术语" : "只看本题相关";
+    $("glossary-modal").classList.remove("hidden");
+    renderGlossary();
+    setTimeout(function () { $("glossary-search").focus(); }, 60);
+  }
+  function closeGlossary() {
+    $("glossary-modal").classList.add("hidden");
+  }
+
   /* ---------- events ---------- */
   $("modes").addEventListener("click", function (e) {
     var b = e.target.closest(".mode");
@@ -708,8 +771,24 @@
   });
   $("copy-result").addEventListener("click", copyResult);
   $("download-result").addEventListener("click", downloadResult);
+  $("glossary-open").addEventListener("click", function () { openGlossary(false); });
+  $("glossary-btn").addEventListener("click", function () { openGlossary(true); });
+  $("glossary-close").addEventListener("click", closeGlossary);
+  $("glossary-modal").addEventListener("click", function (e) {
+    if (e.target === $("glossary-modal")) closeGlossary();
+  });
+  $("glossary-search").addEventListener("input", renderGlossary);
+  $("glossary-context").addEventListener("click", function () {
+    glossaryOnlyCurrent = !glossaryOnlyCurrent;
+    $("glossary-context").textContent = glossaryOnlyCurrent ? "查看全部术语" : "只看本题相关";
+    renderGlossary();
+  });
 
   document.addEventListener("keydown", function (e) {
+    if (!$("glossary-modal").classList.contains("hidden")) {
+      if (e.key === "Escape") closeGlossary();
+      return;
+    }
     if ($("quiz").classList.contains("hidden")) return;
     if (e.key >= "1" && e.key <= "4") {
       choose(parseInt(e.key, 10) - 1);

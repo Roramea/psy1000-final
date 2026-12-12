@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -90,6 +90,7 @@
             <span class="switch"></span>
             <span>答完立刻判分</span>
           </div>
+          <button class="mini" id="glossary-open">术语单词表</button>
         </div>
         <button class="start" id="start-btn">开始刷题</button>
         <p class="note">答对自动移出错题本，答错自动收录。进度存在本机浏览器里，刷新不丢。键盘 <b>1–4 / A–D</b> 选答案，<b>Enter</b> 下一题。</p>
@@ -111,6 +112,7 @@
         <div class="bar"><i id="q-bar"></i></div>
       </div>
       <button class="zhbtn" id="zh-btn">中</button>
+      <button class="zhbtn" id="glossary-btn" title="术语急救">词</button>
     </div>
   </div>
 
@@ -167,9 +169,27 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="questions.js?v=20261212-3"></script>
-<script src="past.js?v=20261212-3"></script>
-<script src="clinical-extra.js?v=20261212-3"></script>
-<script src="app.js?v=20261212-3"></script>
+<div class="modal hidden" id="glossary-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <h2>术语急救</h2>
+        <p class="modal-sub" id="glossary-hint">搜索英文或中文，点术语看一句话解释。</p>
+      </div>
+      <button class="iconbtn dark" id="glossary-close" title="关闭">×</button>
+    </div>
+    <div class="modal-tools">
+      <input id="glossary-search" type="search" placeholder="搜索 term / 中文…" autocomplete="off">
+      <button class="mini" id="glossary-context">只看本题相关</button>
+    </div>
+    <div class="glossary-list" id="glossary-list"></div>
+  </div>
+</div>
+
+<script src="questions.js?v=20261212-4"></script>
+<script src="past.js?v=20261212-4"></script>
+<script src="clinical-extra.js?v=20261212-4"></script>
+<script src="glossary.js?v=20261212-4"></script>
+<script src="app.js?v=20261212-4"></script>
 </body>
 </html>
