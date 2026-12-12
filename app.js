@@ -310,7 +310,7 @@
     if (session.timed) tickTimer();
     $("q-chapter").innerHTML = ch.en + ' <span class="zh">· ' + ch.zh + "</span>";
     if (q.examset) {
-      $("q-past").textContent = "试卷题";
+      $("q-past").textContent = "去年真题";
       $("q-past").classList.remove("hidden");
     } else if (q.past) {
       $("q-past").textContent = "历年题";
