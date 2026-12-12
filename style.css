@@ -84,6 +84,7 @@ button{font-family:inherit}
 .exam-tag{background:#eef0ff;color:#4f46e5;display:inline-block}
 .exam-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:0 0 auto;min-width:320px}
 .exam-actions #exam-start{grid-column:1 / -1}
+.exam-actions #exam-paper{grid-column:1 / -1}
 .exam-actions .primary,.exam-actions .ghost{white-space:nowrap;padding:11px 16px;font-size:13px}
 .mode{
   text-align:left;border:1.5px solid var(--line);background:#fbfcff;border-radius:14px;

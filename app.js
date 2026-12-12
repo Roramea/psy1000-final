@@ -224,7 +224,8 @@
     wrong: "错题重练",
     exam: "期末专项",
     scope: "范围全练",
-    examWrong: "期末错题"
+    examWrong: "期末错题",
+    paper: "试卷 50 题"
   };
   function setMode(mode) {
     prefs.mode = mode;
@@ -308,7 +309,15 @@
     $("q-timer").classList.toggle("hidden", !session.timed);
     if (session.timed) tickTimer();
     $("q-chapter").innerHTML = ch.en + ' <span class="zh">· ' + ch.zh + "</span>";
-    $("q-past").classList.toggle("hidden", !q.past);
+    if (q.examset) {
+      $("q-past").textContent = "试卷题";
+      $("q-past").classList.remove("hidden");
+    } else if (q.past) {
+      $("q-past").textContent = "历年题";
+      $("q-past").classList.remove("hidden");
+    } else {
+      $("q-past").classList.add("hidden");
+    }
     $("q-id").textContent = q.id;
     $("q-en").textContent = q.en;
     $("q-zh").textContent = q.zh;
@@ -544,6 +553,20 @@
       chapters: EXAM_SCOPE.slice()
     });
   }
+  function startPaper() {
+    var pool = shuffle(QS.filter(function (q) { return q.examset; }));
+    if (!pool.length) {
+      toast("试卷题还没加载");
+      return;
+    }
+    startSession({
+      pool: pool,
+      mode: "paper",
+      exam: false,
+      kind: "paper",
+      chapters: EXAM_SCOPE.slice()
+    });
+  }
   function resultData() {
     var total = session.pool.length;
     var right = session.correct;
@@ -741,6 +764,7 @@
     startSession({ mode: prefs.mode });
   });
   $("exam-start").addEventListener("click", startExam);
+  $("exam-paper").addEventListener("click", startPaper);
   $("scope-practice").addEventListener("click", startScopePractice);
   $("exam-wrong").addEventListener("click", startExamWrong);
 
@@ -760,6 +784,7 @@
   $("again-btn").addEventListener("click", function () {
     if (!session) { goHome(); return; }
     if (session.settings.kind === "exam") startExam();
+    else if (session.settings.kind === "paper") startPaper();
     else if (session.settings.kind === "scope") startScopePractice();
     else if (session.settings.kind === "examWrong") startExamWrong();
     else startSession({ mode: session.settings.mode });
